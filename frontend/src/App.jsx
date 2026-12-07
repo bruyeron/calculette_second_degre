@@ -1,11 +1,29 @@
 import { useState } from 'react';
 
+// URL de l'endpoint FastAPI chargé de résoudre l'équation du second degré
 const API_URL = 'http://localhost:8000/api/resoudre';
 
+/**
+ * Formate l'équation ax² + bx + c = 0 de manière lisible :
+ * - masque les termes nuls (b = 0 ou c = 0) pour éviter "+ 0x" ou "+ 0"
+ * - gère les signes "+" / "-" et omet le coefficient "1" devant x² ou x
+ *
+ * @param {number} aVal - Coefficient du terme en x² (doit être non nul)
+ * @param {number} bVal - Coefficient du terme en x
+ * @param {number} cVal - Terme constant
+ * @returns {string} Équation formatée (ex. "x² - 3x + 2 = 0")
+ */
 function formatEquation(aVal, bVal, cVal) {
   const formatSignedTerm = (coef, suffix, isFirst) => {
+    // Ignore les termes nuls afin de ne pas afficher "+ 0x" ou "+ 0"
+    if (coef === 0) {
+      return '';
+    }
+
     const absVal = Math.abs(coef);
+    // Pas de signe "+" devant le tout premier terme s'il est positif
     const sign = coef < 0 ? ' - ' : isFirst ? '' : ' + ';
+    // N'affiche pas "1" devant une variable (ex. "x²" plutôt que "1x²")
     const coeffText = suffix && absVal === 1 ? '' : absVal;
     return `${sign}${coeffText}${suffix}`;
   };
@@ -13,25 +31,60 @@ function formatEquation(aVal, bVal, cVal) {
   return `${formatSignedTerm(aVal, 'x²', true)}${formatSignedTerm(bVal, 'x', false)}${formatSignedTerm(cVal, '', false)} = 0`;
 }
 
+/**
+ * Formate l'ensemble des solutions réelles triées par ordre croissant.
+ *
+ * @param {number[]} roots - Liste des racines renvoyées par l'API
+ * @returns {string} Chaîne formatée (ex. "S = { 1 ; 2 }", "S = { 1 }" ou "S = {}")
+ */
 function formatRoots(roots) {
   if (!Array.isArray(roots) || roots.length === 0) {
     return 'S = {}';
   }
-  if (roots.length === 1) {
-    return `S = { ${roots[0]} }`;
+
+  // Copie du tableau avant tri pour ne pas muter la donnée d'origine
+  const sortedRoots = [...roots].sort((x, y) => x - y);
+
+  if (sortedRoots.length === 1) {
+    return `S = { ${sortedRoots[0]} }`;
   }
-  return `S = { ${roots[0]} ; ${roots[1]} }`;
+
+  return `S = { ${sortedRoots[0]} ; ${sortedRoots[1]} }`;
 }
 
+/**
+ * Retourne les classes Tailwind du badge de statut selon le signe du discriminant Δ.
+ *
+ * @param {number} delta - Valeur du discriminant (b² - 4ac)
+ * @returns {string} Classes CSS utilitaires Tailwind
+ */
+function getStatusBadgeClass(delta) {
+  if (delta > 0) {
+    return 'rounded-full border border-emerald-500/35 bg-emerald-950/60 px-3 py-1 text-xs font-medium text-emerald-300';
+  }
+  if (delta === 0) {
+    return 'rounded-full border border-amber-500/35 bg-amber-950/60 px-3 py-1 text-xs font-medium text-amber-300';
+  }
+  return 'rounded-full border border-rose-500/35 bg-rose-950/60 px-3 py-1 text-xs font-medium text-rose-200';
+}
+
+/**
+ * Composant principal : formulaire de saisie des coefficients (a, b, c),
+ * appel à l'API FastAPI et affichage du discriminant et des racines.
+ */
 function App() {
+  // États des champs de saisie (initialisés à '' pour afficher les placeholders)
   const [a, setA] = useState('');
   const [b, setB] = useState('');
   const [c, setC] = useState('');
+
+  // États d'affichage du résultat, des erreurs et du chargement réseau
   const [submittedEquation, setSubmittedEquation] = useState('');
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // Valide les entrées côté client puis envoie la requête POST au backend FastAPI
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -41,6 +94,7 @@ function App() {
     const parsedB = Number(b);
     const parsedC = Number(c);
 
+    // Vérifie que tous les champs sont renseignés et contiennent des entiers
     if (
       a.trim() === '' ||
       b.trim() === '' ||
@@ -53,6 +107,7 @@ function App() {
       return;
     }
 
+    // Une équation du second degré exige a ≠ 0
     if (parsedA === 0) {
       setError("Le coefficient 'a' doit être différent de 0 pour une équation du second degré.");
       return;
@@ -68,6 +123,7 @@ function App() {
 
       const data = await response.json();
 
+      // Extrait le message d'erreur FastAPI (chaîne ou liste de validation Pydantic)
       if (!response.ok) {
         const detail = Array.isArray(data.detail)
           ? data.detail[0]?.msg
@@ -88,6 +144,7 @@ function App() {
     }
   };
 
+  // Réinitialise le formulaire et efface les messages/résultats précédents
   const handleClear = () => {
     setA('');
     setB('');
@@ -100,6 +157,7 @@ function App() {
   return (
     <div className="min-h-screen bg-[#070908] text-zinc-100 flex items-center justify-center p-4 sm:p-6">
       <main className="w-full max-w-xl rounded-2xl border border-zinc-800 bg-[#0d110f] p-6 sm:p-8 shadow-2xl">
+        {/* En-tête de la carte : contexte mathématique et consignes */}
         <header className="border-b border-zinc-800/90 pb-6">
           <div className="flex items-center justify-between gap-3 mb-4">
             <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-950/60 px-3 py-1 text-xs font-medium text-emerald-400">
@@ -119,8 +177,10 @@ function App() {
           </p>
         </header>
 
+        {/* Formulaire de saisie des coefficients a, b et c */}
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            {/* Champ coefficient a */}
             <div className="rounded-xl border border-zinc-800 bg-[#111614] p-3.5 focus-within:border-emerald-500/60 transition">
               <div className="flex items-center justify-between text-xs mb-1.5">
                 <label htmlFor="coef-a" className="font-medium text-zinc-300">
@@ -140,6 +200,7 @@ function App() {
               <p className="mt-1.5 text-xs text-zinc-500">terme en x²</p>
             </div>
 
+            {/* Champ coefficient b */}
             <div className="rounded-xl border border-zinc-800 bg-[#111614] p-3.5 focus-within:border-emerald-500/60 transition">
               <div className="flex items-center justify-between text-xs mb-1.5">
                 <label htmlFor="coef-b" className="font-medium text-zinc-300">
@@ -158,6 +219,7 @@ function App() {
               <p className="mt-1.5 text-xs text-zinc-500">terme en x</p>
             </div>
 
+            {/* Champ coefficient c */}
             <div className="rounded-xl border border-zinc-800 bg-[#111614] p-3.5 focus-within:border-emerald-500/60 transition">
               <div className="flex items-center justify-between text-xs mb-1.5">
                 <label htmlFor="coef-c" className="font-medium text-zinc-300">
@@ -177,6 +239,7 @@ function App() {
             </div>
           </div>
 
+          {/* Boutons d'action : soumission et réinitialisation */}
           <div className="flex items-center gap-3">
             <button
               type="submit"
@@ -196,6 +259,7 @@ function App() {
           </div>
         </form>
 
+        {/* Zone d'alerte accessible en cas d'erreur de saisie ou d'API */}
         {error && (
           <div
             role="alert"
@@ -205,6 +269,7 @@ function App() {
           </div>
         )}
 
+        {/* Carte de résultats affichée une fois le calcul reçu */}
         {result && (
           <section
             aria-live="polite"
@@ -228,7 +293,7 @@ function App() {
                   </p>
                 </div>
 
-                <span className="rounded-full border border-rose-500/30 bg-rose-950/60 px-3 py-1 text-xs font-medium text-rose-200">
+                <span className={getStatusBadgeClass(result.delta)}>
                   {result.status}
                 </span>
               </div>
