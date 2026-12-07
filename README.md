@@ -10,7 +10,7 @@ Ce projet met en pratique le travail collaboratif sur GitHub, la revue de code c
 - **Qualité & CI/CD :** Git, GitHub, GitHub Actions (et préparation SonarCloud)
 
 ## 3. Répartition des rôles
-- **Élève 1 (`feature/interface`) :** Développement de l'interface utilisateur ReactJS (saisie des valeurs $a, b, c$ et affichage des résultats).
+- **Élève 1 (`feature/frontend-react`) :** Développement de l'interface utilisateur ReactJS (saisie des valeurs $a, b, c$ et affichage des résultats).
 - **Élève 2 (`feature/calcul`) :** Développement du module de calcul mathématique ($\Delta = b^2 - 4ac$ et calcul des racines) et de l'API.
 
 ## 4. Consignes de revue de code
