@@ -4,6 +4,10 @@ const API_URL = 'http://localhost:8000/api/resoudre';
 
 function formatEquation(aVal, bVal, cVal) {
   const formatSignedTerm = (coef, suffix, isFirst) => {
+    if (coef === 0) {
+      return '';
+    }
+
     const absVal = Math.abs(coef);
     const sign = coef < 0 ? ' - ' : isFirst ? '' : ' + ';
     const coeffText = suffix && absVal === 1 ? '' : absVal;
@@ -17,10 +21,24 @@ function formatRoots(roots) {
   if (!Array.isArray(roots) || roots.length === 0) {
     return 'S = {}';
   }
-  if (roots.length === 1) {
-    return `S = { ${roots[0]} }`;
+
+  const sortedRoots = [...roots].sort((x, y) => x - y);
+
+  if (sortedRoots.length === 1) {
+    return `S = { ${sortedRoots[0]} }`;
   }
-  return `S = { ${roots[0]} ; ${roots[1]} }`;
+
+  return `S = { ${sortedRoots[0]} ; ${sortedRoots[1]} }`;
+}
+
+function getStatusBadgeClass(delta) {
+  if (delta > 0) {
+    return 'rounded-full border border-emerald-500/35 bg-emerald-950/60 px-3 py-1 text-xs font-medium text-emerald-300';
+  }
+  if (delta === 0) {
+    return 'rounded-full border border-amber-500/35 bg-amber-950/60 px-3 py-1 text-xs font-medium text-amber-300';
+  }
+  return 'rounded-full border border-rose-500/35 bg-rose-950/60 px-3 py-1 text-xs font-medium text-rose-200';
 }
 
 function App() {
@@ -228,7 +246,7 @@ function App() {
                   </p>
                 </div>
 
-                <span className="rounded-full border border-rose-500/30 bg-rose-950/60 px-3 py-1 text-xs font-medium text-rose-200">
+                <span className={getStatusBadgeClass(result.delta)}>
                   {result.status}
                 </span>
               </div>
