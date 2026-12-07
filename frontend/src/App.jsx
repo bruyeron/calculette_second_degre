@@ -104,7 +104,7 @@ function App() {
           <div className="flex items-center justify-between gap-3 mb-4">
             <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-950/60 px-3 py-1 text-xs font-medium text-emerald-400">
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              Algèbre · ℝ
+              TP Calculette
             </span>
             <span className="font-mono text-xs sm:text-sm text-zinc-400">
               ax² + bx + c = 0
@@ -112,7 +112,7 @@ function App() {
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            Solveur du Second Degré
+            Calculette du Second Degré
           </h1>
           <p className="mt-2 text-sm text-zinc-400 leading-relaxed">
             Entrez trois coefficients entiers (a ≠ 0) pour calculer le discriminant et les racines réelles.
