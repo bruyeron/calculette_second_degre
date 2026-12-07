@@ -1,122 +1,256 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState } from 'react';
 
-function App() {
-  const [count, setCount] = useState(0)
+const API_URL = 'http://localhost:8000/api/resoudre';
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+function formatEquation(aVal, bVal, cVal) {
+  const formatSignedTerm = (coef, suffix, isFirst) => {
+    const absVal = Math.abs(coef);
+    const sign = coef < 0 ? ' - ' : isFirst ? '' : ' + ';
+    const coeffText = suffix && absVal === 1 ? '' : absVal;
+    return `${sign}${coeffText}${suffix}`;
+  };
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+  return `${formatSignedTerm(aVal, 'x²', true)}${formatSignedTerm(bVal, 'x', false)}${formatSignedTerm(cVal, '', false)} = 0`;
 }
 
-export default App
+function formatRoots(roots) {
+  if (!Array.isArray(roots) || roots.length === 0) {
+    return 'S = {}';
+  }
+  if (roots.length === 1) {
+    return `S = { ${roots[0]} }`;
+  }
+  return `S = { ${roots[0]} ; ${roots[1]} }`;
+}
+
+function App() {
+  const [a, setA] = useState('');
+  const [b, setB] = useState('');
+  const [c, setC] = useState('');
+  const [submittedEquation, setSubmittedEquation] = useState('');
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setResult(null);
+
+    const parsedA = Number(a);
+    const parsedB = Number(b);
+    const parsedC = Number(c);
+
+    if (
+      a.trim() === '' ||
+      b.trim() === '' ||
+      c.trim() === '' ||
+      !Number.isInteger(parsedA) ||
+      !Number.isInteger(parsedB) ||
+      !Number.isInteger(parsedC)
+    ) {
+      setError('Veuillez saisir uniquement des nombres entiers pour a, b et c.');
+      return;
+    }
+
+    if (parsedA === 0) {
+      setError("Le coefficient 'a' doit être différent de 0 pour une équation du second degré.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ a: parsedA, b: parsedB, c: parsedC }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        const detail = Array.isArray(data.detail)
+          ? data.detail[0]?.msg
+          : data.detail;
+        throw new Error(detail || 'Erreur lors de la résolution.');
+      }
+
+      setSubmittedEquation(formatEquation(parsedA, parsedB, parsedC));
+      setResult(data);
+    } catch (err) {
+      setError(
+        err.message === 'Failed to fetch'
+          ? 'Impossible de joindre le backend FastAPI sur http://localhost:8000.'
+          : err.message
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleClear = () => {
+    setA('');
+    setB('');
+    setC('');
+    setSubmittedEquation('');
+    setResult(null);
+    setError('');
+  };
+
+  return (
+    <div className="min-h-screen bg-[#070908] text-zinc-100 flex items-center justify-center p-4 sm:p-6">
+      <main className="w-full max-w-xl rounded-2xl border border-zinc-800 bg-[#0d110f] p-6 sm:p-8 shadow-2xl">
+        <header className="border-b border-zinc-800/90 pb-6">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-950/60 px-3 py-1 text-xs font-medium text-emerald-400">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              Algèbre · ℝ
+            </span>
+            <span className="font-mono text-xs sm:text-sm text-zinc-400">
+              ax² + bx + c = 0
+            </span>
+          </div>
+
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+            Solveur du Second Degré
+          </h1>
+          <p className="mt-2 text-sm text-zinc-400 leading-relaxed">
+            Entrez trois coefficients entiers (a ≠ 0) pour calculer le discriminant et les racines réelles.
+          </p>
+        </header>
+
+        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="rounded-xl border border-zinc-800 bg-[#111614] p-3.5 focus-within:border-emerald-500/60 transition">
+              <div className="flex items-center justify-between text-xs mb-1.5">
+                <label htmlFor="coef-a" className="font-medium text-zinc-300">
+                  Coef. <span className="font-bold text-emerald-400">a</span>
+                </label>
+                <span className="font-mono text-zinc-500">≠ 0</span>
+              </div>
+              <input
+                id="coef-a"
+                type="number"
+                step="1"
+                value={a}
+                onChange={(e) => setA(e.target.value)}
+                placeholder="ex: 1"
+                className="w-full bg-transparent text-xl font-bold text-white placeholder:text-zinc-600 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              />
+              <p className="mt-1.5 text-xs text-zinc-500">terme en x²</p>
+            </div>
+
+            <div className="rounded-xl border border-zinc-800 bg-[#111614] p-3.5 focus-within:border-emerald-500/60 transition">
+              <div className="flex items-center justify-between text-xs mb-1.5">
+                <label htmlFor="coef-b" className="font-medium text-zinc-300">
+                  Coef. <span className="font-bold text-emerald-400">b</span>
+                </label>
+              </div>
+              <input
+                id="coef-b"
+                type="number"
+                step="1"
+                value={b}
+                onChange={(e) => setB(e.target.value)}
+                placeholder="ex: -3"
+                className="w-full bg-transparent text-xl font-bold text-white placeholder:text-zinc-600 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              />
+              <p className="mt-1.5 text-xs text-zinc-500">terme en x</p>
+            </div>
+
+            <div className="rounded-xl border border-zinc-800 bg-[#111614] p-3.5 focus-within:border-emerald-500/60 transition">
+              <div className="flex items-center justify-between text-xs mb-1.5">
+                <label htmlFor="coef-c" className="font-medium text-zinc-300">
+                  Coef. <span className="font-bold text-emerald-400">c</span>
+                </label>
+              </div>
+              <input
+                id="coef-c"
+                type="number"
+                step="1"
+                value={c}
+                onChange={(e) => setC(e.target.value)}
+                placeholder="ex: 2"
+                className="w-full bg-transparent text-xl font-bold text-white placeholder:text-zinc-600 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              />
+              <p className="mt-1.5 text-xs text-zinc-500">constante</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex-1 rounded-xl bg-emerald-400 px-5 py-3 text-sm font-bold text-zinc-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-300 disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
+            >
+              {loading ? 'Calcul en cours...' : "Résoudre l'équation"}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleClear}
+              className="rounded-xl border border-zinc-700/80 bg-zinc-800/70 px-5 py-3 text-sm font-medium text-zinc-200 hover:bg-zinc-800 transition cursor-pointer"
+            >
+              Effacer
+            </button>
+          </div>
+        </form>
+
+        {error && (
+          <div
+            role="alert"
+            className="mt-6 rounded-xl border border-rose-500/40 bg-rose-950/50 px-4 py-3 text-sm text-rose-200"
+          >
+            {error}
+          </div>
+        )}
+
+        {result && (
+          <section
+            aria-live="polite"
+            className="mt-6 rounded-xl border border-zinc-800 bg-[#111614] overflow-hidden"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-zinc-800/90 px-4 py-3">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                Équation
+              </span>
+              <span className="font-mono text-sm sm:text-base font-semibold text-white">
+                {submittedEquation}
+              </span>
+            </div>
+
+            <div className="p-4 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs text-zinc-400">Discriminant</p>
+                  <p className="mt-0.5 font-mono text-lg font-bold text-white">
+                    Δ = <span className="text-emerald-400">{result.delta}</span>
+                  </p>
+                </div>
+
+                <span className="rounded-full border border-rose-500/30 bg-rose-950/60 px-3 py-1 text-xs font-medium text-rose-200">
+                  {result.status}
+                </span>
+              </div>
+
+              <div className="border-l-2 border-zinc-700 pl-3 py-0.5 text-sm text-zinc-300">
+                {result.message}
+              </div>
+
+              <div className="flex items-center justify-between border-t border-zinc-800/90 pt-3">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Ensemble solution
+                </span>
+                <span className="font-mono text-base font-bold text-emerald-400">
+                  {formatRoots(result.roots)}
+                </span>
+              </div>
+            </div>
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export default App;
